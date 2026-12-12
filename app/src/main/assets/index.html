@@ -1,107 +1,127 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>VoxelCraft</title>
+<title>体素世界 VoxelCraft</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #87CEEB; touch-action: none; user-select: none; -webkit-user-select: none; font-family: sans-serif; }
-  #waterOverlay { position: fixed; inset: 0; background: rgba(20, 95, 210, 0.32); pointer-events: none; z-index: 4; display: none; }
+  #waterOverlay { position: fixed; inset: 0; background: rgba(20, 95, 210, 0.34); pointer-events: none; z-index: 4; display: none; }
+  #hurtOverlay { position: fixed; inset: 0; background: rgba(220, 30, 30, 0.35); pointer-events: none; z-index: 4; display: none; }
   #crosshair { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; }
-  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.88); }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.9); }
   #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
   #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+  #mineBarWrap { position: fixed; left: 50%; top: calc(50% + 16px); transform: translateX(-50%); width: 54px; height: 6px; background: rgba(0,0,0,0.55); border-radius: 3px; display: none; z-index: 11; pointer-events: none; }
+  #mineBar { width: 0%; height: 100%; background: #facc15; border-radius: 3px; }
   #joyZone { position: fixed; left: 0; top: 0; width: 44%; height: 100%; z-index: 5; }
   #lookZone { position: fixed; right: 0; top: 0; width: 56%; height: 100%; z-index: 5; }
-  #joyBase { position: fixed; left: 24px; bottom: 24px; width: 106px; height: 106px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.38); pointer-events: none; z-index: 8; }
-  #joyKnob { position: absolute; left: 31px; top: 31px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.72); }
+  #joyBase { position: fixed; left: 24px; bottom: 24px; width: 104px; height: 104px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.38); pointer-events: none; z-index: 8; }
+  #joyKnob { position: absolute; left: 30px; top: 30px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.72); }
   .btn { position: fixed; z-index: 12; border: 2px solid rgba(255,255,255,0.72); border-radius: 12px; color: #fff; font-weight: bold; font-size: 12px; display: flex; align-items: center; justify-content: center; }
-  #btnJump { right: 20px; bottom: 24px; width: 64px; height: 64px; background: rgba(55,135,240,0.62); }
-  #btnDown { right: 20px; bottom: 96px; width: 64px; height: 46px; background: rgba(90,110,160,0.68); display: none; }
-  #btnFly { right: 20px; top: 12px; width: 56px; height: 34px; background: rgba(0,0,0,0.45); font-size: 11px; }
-  #btnFly.on { background: rgba(245,165,35,0.8); border-color: #ffe066; }
-  #btnMenu { right: 84px; top: 12px; width: 60px; height: 34px; background: rgba(0,0,0,0.45); font-size: 11px; }
-  #btnBreak { right: 94px; bottom: 24px; width: 62px; height: 54px; background: rgba(215,65,65,0.68); }
-  #btnPlace { right: 94px; bottom: 86px; width: 62px; height: 54px; background: rgba(55,175,85,0.68); }
-  #hotbar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; z-index: 12; background: rgba(0,0,0,0.5); padding: 5px; border-radius: 10px; }
-  .slot { width: 40px; height: 40px; border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; color: #fff; font-size: 9px; font-weight: bold; display: flex; align-items: center; justify-content: center; text-align: center; text-shadow: 1px 1px 2px #000; }
-  .slot.active { border-color: #ffd700; transform: scale(1.08); box-shadow: 0 0 8px rgba(255,215,0,0.8); }
-  #hud { position: fixed; top: 10px; left: 12px; color: #fff; background: rgba(0,0,0,0.45); padding: 5px 10px; border-radius: 6px; font-size: 11px; z-index: 12; pointer-events: none; }
-  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 30; display: none; align-items: center; justify-content: center; }
-  .panel { background: #1e293b; color: #fff; border: 2px solid #475569; border-radius: 12px; padding: 16px; width: min(90vw, 360px); text-align: center; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
-  .mbtn { width: 100%; padding: 10px; margin-top: 8px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: bold; font-size: 13px; }
+  #btnJump { right: 20px; bottom: 24px; width: 64px; height: 64px; background: rgba(55,135,240,0.64); }
+  #btnDown { right: 20px; bottom: 96px; width: 64px; height: 46px; background: rgba(90,110,160,0.7); display: none; }
+  #btnFly { right: 20px; top: 12px; width: 56px; height: 34px; background: rgba(0,0,0,0.48); font-size: 12px; }
+  #btnFly.on { background: rgba(245,165,35,0.82); border-color: #ffe066; }
+  #btnMenu { right: 84px; top: 12px; width: 58px; height: 34px; background: rgba(0,0,0,0.48); font-size: 12px; }
+  #btnBreak { right: 94px; bottom: 24px; width: 62px; height: 54px; background: rgba(215,65,65,0.7); }
+  #btnPlace { right: 94px; bottom: 86px; width: 62px; height: 54px; background: rgba(55,175,85,0.7); }
+  #hotbar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; z-index: 12; background: rgba(0,0,0,0.52); padding: 5px; border-radius: 10px; }
+  .slot { position: relative; width: 42px; height: 42px; border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; color: #fff; font-size: 10px; font-weight: bold; display: flex; align-items: center; justify-content: center; text-align: center; text-shadow: 1px 1px 2px #000; }
+  .slot.active { border-color: #ffd700; transform: scale(1.08); box-shadow: 0 0 8px rgba(255,215,0,0.85); }
+  .cnt { position: absolute; right: 2px; bottom: 1px; font-size: 9px; color: #fef08a; }
+  #hud { position: fixed; top: 10px; left: 12px; color: #fff; background: rgba(0,0,0,0.48); padding: 5px 10px; border-radius: 6px; font-size: 12px; z-index: 12; pointer-events: none; line-height: 1.4; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 30; display: none; align-items: center; justify-content: center; }
+  .panel { background: #1e293b; color: #fff; border: 2px solid #475569; border-radius: 12px; padding: 14px; width: min(92vw, 370px); text-align: center; max-height: 88vh; overflow-y: auto; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  .mbtn { width: 100%; padding: 9px; margin-top: 8px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: bold; font-size: 13px; }
   .mbtn.red { background: #dc2626; }
+  .mbtn.green { background: #16a34a; }
   .mbtn.gray { background: #475569; }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 12px; gap: 8px; }
 </style>
 </head>
 <body>
 <div id="waterOverlay"></div>
-<div id="hud">VoxelCraft | 0, 0, 0</div>
+<div id="hurtOverlay"></div>
+<div id="hud">体素世界 | 0, 0, 0</div>
 <div id="crosshair"></div>
+<div id="mineBarWrap"><div id="mineBar"></div></div>
 <div id="joyZone"></div>
 <div id="lookZone"></div>
 <div id="joyBase"><div id="joyKnob"></div></div>
-<div id="btnMenu" class="btn">MENU</div>
-<div id="btnFly" class="btn">FLY</div>
-<div id="btnDown" class="btn">DOWN</div>
-<div id="btnJump" class="btn">JUMP</div>
-<div id="btnBreak" class="btn">BREAK</div>
-<div id="btnPlace" class="btn">PLACE</div>
+<div id="btnMenu" class="btn">菜单</div>
+<div id="btnFly" class="btn">飞行</div>
+<div id="btnDown" class="btn">下降</div>
+<div id="btnJump" class="btn">跳跃</div>
+<div id="btnBreak" class="btn">挖掘</div>
+<div id="btnPlace" class="btn">放置</div>
 <div id="hotbar"></div>
 
 <div id="invModal" class="modal">
   <div class="panel">
-    <div style="font-weight:bold;font-size:14px;">Block Library (Tap to equip)</div>
+    <div style="font-weight:bold;font-size:14px;">方块库（点击装备到当前槽位）</div>
     <div id="invGrid" class="grid"></div>
-    <button class="mbtn gray" onclick="closeModals()">Close</button>
+    <button class="mbtn gray" onclick="closeModals()">关闭</button>
   </div>
 </div>
 
 <div id="menuModal" class="modal">
   <div class="panel">
-    <div style="font-weight:bold;font-size:15px;margin-bottom:6px;">VoxelCraft Menu</div>
-    <button id="btnSound" class="mbtn">Sound: ON</button>
-    <button id="btnNewWorld" class="mbtn red">New Random World</button>
-    <button class="mbtn gray" onclick="closeModals()">Resume</button>
+    <div style="font-weight:bold;font-size:15px;margin-bottom:4px;">游戏菜单</div>
+    <button id="btnMode" class="mbtn green">当前模式：创造模式</button>
+    <button id="btnSound" class="mbtn">音效：开启</button>
+    <div class="row"><span>视角灵敏度</span><input id="rngSens" type="range" min="2" max="10" value="5" style="flex:1"><span id="lblSens">5</span></div>
+    <div class="row"><span>渲染视距(区块)</span><input id="rngDist" type="range" min="2" max="4" value="3" style="flex:1"><span id="lblDist">3</span></div>
+    <button id="btnNewWorld" class="mbtn red">新建随机世界</button>
+    <button class="mbtn gray" onclick="closeModals()">继续游戏</button>
   </div>
 </div>
 
 <script src="three.min.js"></script>
 <script>
-const CHUNK_SIZE = 16, CHUNK_H = 32, SEA_LEVEL = 7, RENDER_DIST = 3;
+const CHUNK_SIZE = 16, CHUNK_H = 32, SEA_LEVEL = 7;
+let RENDER_DIST = Number(localStorage.getItem('vc_dist')) || 3;
+let lookSens = (Number(localStorage.getItem('vc_sens')) || 5) * 0.001;
+let gameMode = localStorage.getItem('vc_mode') || 'creative';
 
 const BLOCKS = [
-  { id: 1, name: 'Grass', color: '#5aa33a', top: 0, side: 1, bot: 2 },
-  { id: 2, name: 'Dirt', color: '#7b5535', top: 2, side: 2, bot: 2 },
-  { id: 3, name: 'Stone', color: '#808080', top: 3, side: 3, bot: 3 },
-  { id: 4, name: 'Cobble', color: '#6b6b6b', top: 4, side: 4, bot: 4 },
-  { id: 5, name: 'Log', color: '#6b4c2f', top: 6, side: 5, bot: 6 },
-  { id: 6, name: 'Planks', color: '#b38652', top: 7, side: 7, bot: 7 },
-  { id: 7, name: 'Leaves', color: '#3a7d2c', top: 8, side: 8, bot: 8 },
-  { id: 8, name: 'Glass', color: '#88d4f7', top: 9, side: 9, bot: 9, trans: true },
-  { id: 9, name: 'Sand', color: '#e3d59c', top: 10, side: 10, bot: 10 },
-  { id: 10, name: 'Brick', color: '#a1483b', top: 11, side: 11, bot: 11 },
-  { id: 11, name: 'Water', color: '#2b7fff', top: 12, side: 12, bot: 12, trans: true, liquid: true },
-  { id: 12, name: 'Glow', color: '#ffdd77', top: 13, side: 13, bot: 13, glow: true },
-  { id: 13, name: 'Cactus', color: '#2e7d32', top: 14, side: 14, bot: 14 }
+  { id: 1, name: '草方块', color: '#5aa33a', top: 0, side: 1, bot: 2, hard: 0.35 },
+  { id: 2, name: '泥土', color: '#7b5535', top: 2, side: 2, bot: 2, hard: 0.3 },
+  { id: 3, name: '石头', color: '#808080', top: 3, side: 3, bot: 3, hard: 0.75 },
+  { id: 4, name: '圆石', color: '#6b6b6b', top: 4, side: 4, bot: 4, hard: 0.75 },
+  { id: 5, name: '原木', color: '#6b4c2f', top: 6, side: 5, bot: 6, hard: 0.5 },
+  { id: 6, name: '木板', color: '#b38652', top: 7, side: 7, bot: 7, hard: 0.45 },
+  { id: 7, name: '树叶', color: '#3a7d2c', top: 8, side: 8, bot: 8, hard: 0.2 },
+  { id: 8, name: '玻璃', color: '#88d4f7', top: 9, side: 9, bot: 9, trans: true, hard: 0.25 },
+  { id: 9, name: '沙子', color: '#e3d59c', top: 10, side: 10, bot: 10, hard: 0.3 },
+  { id: 10, name: '红砖', color: '#a1483b', top: 11, side: 11, bot: 11, hard: 0.8 },
+  { id: 11, name: '水', color: '#2b7fff', top: 12, side: 12, bot: 12, trans: true, liquid: true, hard: 0.2 },
+  { id: 12, name: '萤石', color: '#ffdd77', top: 13, side: 13, bot: 13, glow: true, hard: 0.3 },
+  { id: 13, name: '仙人掌', color: '#2e7d32', top: 14, side: 14, bot: 14, hard: 0.3 },
+  { id: 14, name: '煤矿', color: '#454545', top: 15, side: 15, bot: 15, hard: 0.85 },
+  { id: 15, name: '铁矿', color: '#a88c7a', top: 16, side: 16, bot: 16, hard: 0.95 },
+  { id: 16, name: '钻石矿', color: '#38bdf8', top: 17, side: 17, bot: 17, hard: 1.1 }
 ];
+
+const invCounts = new Int32Array(BLOCKS.length + 1);
+invCounts[6] = 16; invCounts[12] = 8; invCounts[4] = 8;
 
 function buildAtlas() {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 16;
+  c.width = 512; c.height = 16;
   const ctx = c.getContext('2d');
   const tiles = [
-    ['#5aa33a','#48882c'], ['#7b5535','#634328',true], ['#7b5535','#634328'], ['#808080','#696969'],
+    ['#5aa33a','#48882c'], ['#7b5535','#634328',1], ['#7b5535','#634328'], ['#808080','#696969'],
     ['#6b6b6b','#4f4f4f'], ['#6b4c2f','#4f3620'], ['#9c7a54','#7a5c3c'], ['#b38652','#8c663b'],
     ['#3a7d2c','#275c1d'], ['#cceeff','#ffffff'], ['#e3d59c','#cbb97e'], ['#a1483b','#d0b8ae'],
-    ['#2b7fff','#4e98ff'], ['#ffdd77','#fff3b0'], ['#2e7d32','#1b5e20']
+    ['#2b7fff','#4e98ff'], ['#ffdd77','#fff3b0'], ['#2e7d32','#1b5e20'], ['#808080','#1e1e1e'],
+    ['#808080','#d6a584'], ['#808080','#22d3ee']
   ];
   tiles.forEach((t, i) => {
     const ox = i * 16;
-    ctx.fillStyle = t[0];
-    ctx.fillRect(ox, 0, 16, 16);
+    ctx.fillStyle = t[0]; ctx.fillRect(ox, 0, 16, 16);
     ctx.fillStyle = t[1];
     for (let k = 0; k < 28; k++) ctx.fillRect(ox + ((k * 7) % 16), (k * 11) % 16, 2, 2);
     if (t[2]) { ctx.fillStyle = '#5aa33a'; ctx.fillRect(ox, 0, 16, 4); }
@@ -109,8 +129,7 @@ function buildAtlas() {
     if (i === 12) { ctx.clearRect(ox, 0, 16, 16); ctx.fillStyle = 'rgba(43,127,255,0.68)'; ctx.fillRect(ox, 0, 16, 16); }
   });
   const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
   return tex;
 }
 
@@ -121,9 +140,9 @@ const transMat = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: tr
 const scene = new THREE.Scene();
 const skyColor = new THREE.Color(0x87CEEB);
 scene.background = skyColor;
-scene.fog = new THREE.Fog(0x87CEEB, 24, 52);
+scene.fog = new THREE.Fog(0x87CEEB, 22, 54);
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 90);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -132,8 +151,20 @@ document.body.appendChild(renderer.domElement);
 const ambLight = new THREE.AmbientLight(0xffffff, 0.72);
 scene.add(ambLight);
 const sunLight = new THREE.DirectionalLight(0xffffff, 0.75);
-sunLight.position.set(30, 50, 20);
 scene.add(sunLight);
+
+const sunMesh = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 4), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+const moonMesh = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+scene.add(sunMesh); scene.add(moonMesh);
+
+const cloudGroup = new THREE.Group();
+const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 });
+for (let i = 0; i < 14; i++) {
+  const cm = new THREE.Mesh(new THREE.BoxGeometry(8 + (i % 3) * 4, 1.2, 5 + (i % 2) * 3), cloudMat);
+  cm.position.set(((i * 19) % 80) - 40, 26 + (i % 2), ((i * 29) % 80) - 40);
+  cloudGroup.add(cm);
+}
+scene.add(cloudGroup);
 
 const hlBox = new THREE.LineSegments(
   new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)),
@@ -167,14 +198,12 @@ function openDB() {
 }
 function saveChunkDelta(ck, arr) {
   if (!db) return;
-  const tx = db.transaction('chunks', 'readwrite');
-  tx.objectStore('chunks').put(arr, worldSeed + ':' + ck);
+  db.transaction('chunks', 'readwrite').objectStore('chunks').put(arr, worldSeed + ':' + ck);
 }
 function loadChunkDelta(ck) {
   return new Promise(res => {
     if (!db) return res(null);
-    const tx = db.transaction('chunks', 'readonly');
-    const req = tx.objectStore('chunks').get(worldSeed + ':' + ck);
+    const req = db.transaction('chunks', 'readonly').objectStore('chunks').get(worldSeed + ':' + ck);
     req.onsuccess = () => res(req.result || null);
     req.onerror = () => res(null);
   });
@@ -187,6 +216,10 @@ function hash2(x, z, s) {
   let n = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453;
   return n - Math.floor(n);
 }
+function hash3(x, y, z, s) {
+  let n = Math.sin(x * 127.1 + y * 269.5 + z * 311.7 + s * 74.7) * 43758.5453;
+  return n - Math.floor(n);
+}
 function smoothNoise(x, z, s) {
   const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
   const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
@@ -197,10 +230,8 @@ function fbm(x, z, s) {
   return smoothNoise(x * 0.04, z * 0.04, s) * 0.65 + smoothNoise(x * 0.1, z * 0.1, s + 7) * 0.35;
 }
 
-const chunks = new Map();
-const deltas = new Map();
+const chunks = new Map(), deltas = new Map();
 const cKey = (cx, cz) => cx + ',' + cz;
-
 function idx(lx, y, lz) { return (y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx; }
 
 function generateChunkData(cx, cz) {
@@ -210,11 +241,21 @@ function generateChunkData(cx, cz) {
       const wx = cx * CHUNK_SIZE + lx, wz = cz * CHUNK_SIZE + lz;
       const biome = smoothNoise(wx * 0.02, wz * 0.02, worldSeed + 99);
       const desert = biome > 0.62;
-      const h = Math.floor(4 + fbm(wx, wz, worldSeed) * 11);
+      const h = Math.floor(5 + fbm(wx, wz, worldSeed) * 11);
       for (let y = 0; y <= h && y < CHUNK_H; y++) {
         let id = 3;
         if (y === h) id = desert ? 9 : (h <= SEA_LEVEL ? 9 : 1);
         else if (y >= h - 2) id = desert ? 9 : 2;
+        else if (y >= 1 && y < h - 2) {
+          const cave = Math.sin(wx * 0.22) * Math.cos(y * 0.35) + Math.cos(wz * 0.22 + worldSeed);
+          if (cave > 1.48) id = 0;
+          else {
+            const ore = hash3(wx, y, wz, worldSeed + 51);
+            if (y <= 4 && ore > 0.96) id = 16;
+            else if (y <= 9 && ore > 0.94) id = 15;
+            else if (ore > 0.93) id = 14;
+          }
+        }
         data[idx(lx, y, lz)] = id;
       }
       for (let y = h + 1; y <= SEA_LEVEL; y++) data[idx(lx, y, lz)] = 11;
@@ -244,6 +285,11 @@ function getBlock(wx, wy, wz) {
   return c.data[idx(lx, wy, lz)];
 }
 
+function isOpaque(wx, wy, wz) {
+  const id = getBlock(wx, wy, wz);
+  return id !== 0 && !BLOCKS[id - 1].trans;
+}
+
 function setBlock(wx, wy, wz, id) {
   if (wy < 0 || wy >= CHUNK_H) return;
   const cx = Math.floor(wx / CHUNK_SIZE), cz = Math.floor(wz / CHUNK_SIZE);
@@ -265,14 +311,25 @@ function setBlock(wx, wy, wz, id) {
   if (lz === CHUNK_SIZE - 1) buildChunkMesh(cx, cz + 1);
 }
 
+const AO_CURVE = [0.52, 0.70, 0.85, 1.0];
 const FACES = [
-  { dir: [0, 1, 0], shade: 1.0, corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]], type: 'top' },
-  { dir: [0,-1, 0], shade: 0.62, corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], type: 'bot' },
-  { dir: [1, 0, 0], shade: 0.82, corners: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]], type: 'side' },
-  { dir: [-1,0, 0], shade: 0.82, corners: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]], type: 'side' },
-  { dir: [0, 0, 1], shade: 0.88, corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]], type: 'side' },
-  { dir: [0, 0,-1], shade: 0.88, corners: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]], type: 'side' }
+  { dir: [0, 1, 0], shade: 1.0, corners: [[0,1,1],[1,1,1],[1,1,0],[0,1,0]], u: [1,0,0], v: [0,0,1], type: 'top' },
+  { dir: [0,-1, 0], shade: 0.62, corners: [[0,0,0],[1,0,0],[1,0,1],[0,0,1]], u: [1,0,0], v: [0,0,1], type: 'bot' },
+  { dir: [1, 0, 0], shade: 0.82, corners: [[1,0,1],[1,0,0],[1,1,0],[1,1,1]], u: [0,1,0], v: [0,0,1], type: 'side' },
+  { dir: [-1,0, 0], shade: 0.82, corners: [[0,0,0],[0,0,1],[0,1,1],[0,1,0]], u: [0,1,0], v: [0,0,1], type: 'side' },
+  { dir: [0, 0, 1], shade: 0.88, corners: [[0,0,1],[1,0,1],[1,1,1],[0,1,1]], u: [1,0,0], v: [0,1,0], type: 'side' },
+  { dir: [0, 0,-1], shade: 0.88, corners: [[1,0,0],[0,0,0],[0,1,0],[1,1,0]], u: [1,0,0], v: [0,1,0], type: 'side' }
 ];
+
+function vertexAO(wx, wy, wz, f, cr) {
+  const nx = wx + f.dir[0], ny = wy + f.dir[1], nz = wz + f.dir[2];
+  const su = (cr[0] * f.u[0] + cr[1] * f.u[1] + cr[2] * f.u[2]) ? 1 : -1;
+  const sv = (cr[0] * f.v[0] + cr[1] * f.v[1] + cr[2] * f.v[2]) ? 1 : -1;
+  const s1 = isOpaque(nx + f.u[0] * su, ny + f.u[1] * su, nz + f.u[2] * su) ? 1 : 0;
+  const s2 = isOpaque(nx + f.v[0] * sv, ny + f.v[1] * sv, nz + f.v[2] * sv) ? 1 : 0;
+  const co = isOpaque(nx + f.u[0] * su + f.v[0] * sv, ny + f.u[1] * su + f.v[1] * sv, nz + f.u[2] * su + f.v[2] * sv) ? 1 : 0;
+  return (s1 && s2) ? 0 : 3 - (s1 + s2 + co);
+}
 
 function buildChunkMesh(cx, cz) {
   const ck = cKey(cx, cz), c = chunks.get(ck);
@@ -299,16 +356,20 @@ function buildChunkMesh(cx, cz) {
 
           const baseV = buf.pos.length / 3;
           const tile = b[f.type];
-          const u0 = tile / 16, u1 = (tile + 1) / 16;
-          const sh = b.glow ? 1.0 : f.shade;
+          const u0 = tile / 32, u1 = (tile + 1) / 32;
+          const aos = [];
 
           for (const cr of f.corners) {
+            const ao = b.glow || b.trans ? 3 : vertexAO(wx, y, wz, f, cr);
+            aos.push(ao);
+            const sh = (b.glow ? 1.0 : f.shade) * AO_CURVE[ao];
             buf.pos.push(wx + cr[0], y + cr[1], wz + cr[2]);
             buf.norm.push(f.dir[0], f.dir[1], f.dir[2]);
             buf.col.push(sh, sh, sh);
           }
           buf.uv.push(u0, 0, u1, 0, u1, 1, u0, 1);
-          buf.idx.push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
+          if (aos[0] + aos[2] < aos[1] + aos[3]) buf.idx.push(baseV+1, baseV+2, baseV+3, baseV+1, baseV+3, baseV);
+          else buf.idx.push(baseV, baseV+1, baseV+2, baseV, baseV+2, baseV+3);
         }
       }
     }
@@ -367,6 +428,15 @@ async function updateChunks(px, pz) {
   }
 }
 
+const mobs = [];
+const slimeGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+function spawnSlime(x, y, z) {
+  const m = new THREE.Mesh(slimeGeo, new THREE.MeshLambertMaterial({ color: 0x4ade80 }));
+  m.position.set(x, y, z);
+  scene.add(m);
+  mobs.push({ mesh: m, x, y, z, vy: 0, hp: 3, hopCd: 0 });
+}
+
 let hotbarIds = [1, 2, 3, 6, 8, 12], activeSlot = 0;
 const hotbarEl = document.getElementById('hotbar');
 function renderHotbar() {
@@ -377,51 +447,85 @@ function renderHotbar() {
     s.className = 'slot' + (i === activeSlot ? ' active' : '');
     s.style.background = b.color;
     s.textContent = b.name;
+    if (gameMode === 'survival') {
+      const sp = document.createElement('span');
+      sp.className = 'cnt';
+      sp.textContent = invCounts[bid];
+      s.appendChild(sp);
+    }
     s.addEventListener('touchstart', e => { e.preventDefault(); activeSlot = i; renderHotbar(); });
-    s.addEventListener('click', () => { activeSlot = i; renderHotbar(); });
+    s.onclick = () => { activeSlot = i; renderHotbar(); };
     hotbarEl.appendChild(s);
   });
   const more = document.createElement('div');
   more.className = 'slot';
   more.style.background = '#334155';
-  more.textContent = '...';
-  more.addEventListener('touchstart', e => { e.preventDefault(); document.getElementById('invModal').style.display = 'flex'; });
-  more.addEventListener('click', () => { document.getElementById('invModal').style.display = 'flex'; });
+  more.textContent = '更多';
+  more.addEventListener('touchstart', e => { e.preventDefault(); renderInv(); document.getElementById('invModal').style.display = 'flex'; });
+  more.onclick = () => { renderInv(); document.getElementById('invModal').style.display = 'flex'; };
   hotbarEl.appendChild(more);
 }
-const invGrid = document.getElementById('invGrid');
-BLOCKS.forEach(b => {
-  const item = document.createElement('div');
-  item.className = 'slot';
-  item.style.width = '100%'; item.style.height = '44px';
-  item.style.background = b.color;
-  item.textContent = b.name;
-  item.onclick = () => { hotbarIds[activeSlot] = b.id; renderHotbar(); closeModals(); };
-  invGrid.appendChild(item);
-});
+
+function renderInv() {
+  const invGrid = document.getElementById('invGrid');
+  invGrid.innerHTML = '';
+  BLOCKS.forEach(b => {
+    const item = document.createElement('div');
+    item.className = 'slot';
+    item.style.width = '100%'; item.style.height = '44px';
+    item.style.background = b.color;
+    item.textContent = b.name;
+    if (gameMode === 'survival') {
+      const sp = document.createElement('span'); sp.className = 'cnt'; sp.textContent = invCounts[b.id];
+      item.appendChild(sp);
+    }
+    item.onclick = () => { hotbarIds[activeSlot] = b.id; renderHotbar(); closeModals(); };
+    invGrid.appendChild(item);
+  });
+}
+
 function closeModals() {
   document.getElementById('invModal').style.display = 'none';
   document.getElementById('menuModal').style.display = 'none';
 }
+
 document.getElementById('btnMenu').onclick = () => { document.getElementById('menuModal').style.display = 'flex'; };
 document.getElementById('btnSound').onclick = function() {
-  soundOn = !soundOn;
-  this.textContent = 'Sound: ' + (soundOn ? 'ON' : 'OFF');
+  soundOn = !soundOn; this.textContent = '音效：' + (soundOn ? '开启' : '关闭');
 };
+const btnMode = document.getElementById('btnMode');
+function syncModeUI() {
+  btnMode.textContent = '当前模式：' + (gameMode === 'creative' ? '创造模式' : '生存模式');
+  document.getElementById('btnFly').style.display = gameMode === 'creative' ? 'flex' : 'none';
+  if (gameMode === 'survival') { player.flying = false; document.getElementById('btnDown').style.display = 'none'; document.getElementById('btnFly').classList.remove('on'); }
+  renderHotbar();
+}
+btnMode.onclick = () => {
+  gameMode = gameMode === 'creative' ? 'survival' : 'creative';
+  localStorage.setItem('vc_mode', gameMode);
+  syncModeUI();
+};
+
+const rngSens = document.getElementById('rngSens'), lblSens = document.getElementById('lblSens');
+rngSens.value = Math.round(lookSens / 0.001); lblSens.textContent = rngSens.value;
+rngSens.oninput = () => { lblSens.textContent = rngSens.value; lookSens = rngSens.value * 0.001; localStorage.setItem('vc_sens', rngSens.value); };
+
+const rngDist = document.getElementById('rngDist'), lblDist = document.getElementById('lblDist');
+rngDist.value = RENDER_DIST; lblDist.textContent = RENDER_DIST;
+rngDist.oninput = () => { lblDist.textContent = rngDist.value; RENDER_DIST = Number(rngDist.value); localStorage.setItem('vc_dist', RENDER_DIST); lastPcx = null; };
+
 document.getElementById('btnNewWorld').onclick = () => {
   worldSeed = Math.floor(Math.random() * 90000) + 1000;
   localStorage.setItem('vc_seed', worldSeed);
-  for (const c of chunks.values()) {
-    if (c.mesh) scene.remove(c.mesh);
-    if (c.tmesh) scene.remove(c.tmesh);
-  }
+  for (const c of chunks.values()) { if (c.mesh) scene.remove(c.mesh); if (c.tmesh) scene.remove(c.tmesh); }
   chunks.clear(); deltas.clear(); lastPcx = null;
-  player.x = 0.5; player.y = 18; player.z = 0.5; player.vy = 0;
+  player.x = 0.5; player.y = 18; player.z = 0.5; player.vy = 0; player.hp = 10;
   closeModals();
 };
-renderHotbar();
 
-const player = { x: 0.5, y: 18, z: 0.5, vy: 0, yaw: 0, pitch: -0.2, onGround: false, flying: false };
+const player = { x: 0.5, y: 18, z: 0.5, vy: 0, yaw: 0, pitch: -0.2, onGround: false, flying: false, hp: 10, hurtCd: 0 };
+syncModeUI();
+
 let joyX = 0, joyY = 0, joyId = null, joyOrigin = { x: 0, y: 0 };
 let lookId = null, lastLook = { x: 0, y: 0 }, jumpHeld = false, downHeld = false;
 const joyKnob = document.getElementById('joyKnob');
@@ -439,9 +543,7 @@ document.getElementById('joyZone').addEventListener('touchmove', e => {
   }
 });
 function endJoy(e) {
-  for (const t of e.changedTouches) if (t.identifier === joyId) {
-    joyId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0,0)';
-  }
+  for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0,0)'; }
 }
 document.getElementById('joyZone').addEventListener('touchend', endJoy);
 document.getElementById('joyZone').addEventListener('touchcancel', endJoy);
@@ -454,8 +556,8 @@ document.getElementById('lookZone').addEventListener('touchmove', e => {
   for (const t of e.changedTouches) if (t.identifier === lookId) {
     const dx = t.clientX - lastLook.x, dy = t.clientY - lastLook.y;
     lastLook = { x: t.clientX, y: t.clientY };
-    player.yaw -= dx * 0.005;
-    player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - dy * 0.005));
+    player.yaw -= dx * lookSens;
+    player.pitch = Math.max(-1.48, Math.min(1.48, player.pitch - dy * lookSens));
   }
 });
 function endLook(e) { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; }
@@ -463,6 +565,7 @@ document.getElementById('lookZone').addEventListener('touchend', endLook);
 document.getElementById('lookZone').addEventListener('touchcancel', endLook);
 
 document.getElementById('btnFly').onclick = function() {
+  if (gameMode === 'survival') return;
   player.flying = !player.flying; player.vy = 0;
   this.classList.toggle('on', player.flying);
   document.getElementById('btnDown').style.display = player.flying ? 'flex' : 'none';
@@ -484,27 +587,49 @@ function getTarget() {
   return hits.length ? hits[0] : null;
 }
 
-function actBlock(place) {
+let breakHeld = false, placeHeld = false, placeCd = 0, mineProg = 0, mineKey = '';
+const mineWrap = document.getElementById('mineBarWrap'), mineBar = document.getElementById('mineBar');
+
+function tryHitMob() {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObjects(mobs.map(m => m.mesh), false);
+  if (hits.length && hits[0].distance < 4.5) {
+    const mob = mobs.find(m => m.mesh === hits[0].object);
+    if (mob) {
+      mob.hp--; mob.vy = 5;
+      mob.x += Math.sin(player.yaw) * -0.8; mob.z += Math.cos(player.yaw) * -0.8;
+      playSfx(260, 0.08, 'square');
+      if (mob.hp <= 0) {
+        scene.remove(mob.mesh); mobs.splice(mobs.indexOf(mob), 1);
+        invCounts[16] += 1; renderHotbar();
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function placeBlock() {
   const h = getTarget();
   if (!h) return;
-  if (!place) {
-    const bx = Math.floor(h.point.x - h.face.normal.x * 0.01);
-    const by = Math.floor(h.point.y - h.face.normal.y * 0.01);
-    const bz = Math.floor(h.point.z - h.face.normal.z * 0.01);
-    if (getBlock(bx, by, bz)) { setBlock(bx, by, bz, 0); playSfx(180, 0.07, 'sawtooth'); }
-  } else {
-    const px = Math.floor(h.point.x + h.face.normal.x * 0.01);
-    const py = Math.floor(h.point.y + h.face.normal.y * 0.01);
-    const pz = Math.floor(h.point.z + h.face.normal.z * 0.01);
-    if (Math.abs(px + 0.5 - player.x) < 0.7 && Math.abs(pz + 0.5 - player.z) < 0.7 && py >= Math.floor(player.y) && py <= Math.floor(player.y + 1.6)) return;
-    setBlock(px, py, pz, hotbarIds[activeSlot]);
-    playSfx(320, 0.06, 'triangle');
-  }
+  const bid = hotbarIds[activeSlot];
+  if (gameMode === 'survival' && invCounts[bid] <= 0) return;
+  const px = Math.floor(h.point.x + h.face.normal.x * 0.01);
+  const py = Math.floor(h.point.y + h.face.normal.y * 0.01);
+  const pz = Math.floor(h.point.z + h.face.normal.z * 0.01);
+  if (Math.abs(px + 0.5 - player.x) < 0.7 && Math.abs(pz + 0.5 - player.z) < 0.7 && py >= Math.floor(player.y) && py <= Math.floor(player.y + 1.6)) return;
+  setBlock(px, py, pz, bid);
+  if (gameMode === 'survival') { invCounts[bid]--; renderHotbar(); }
+  playSfx(320, 0.06, 'triangle');
 }
-document.getElementById('btnBreak').addEventListener('touchstart', e => { e.preventDefault(); actBlock(false); });
-document.getElementById('btnPlace').addEventListener('touchstart', e => { e.preventDefault(); actBlock(true); });
-document.getElementById('btnBreak').onclick = () => actBlock(false);
-document.getElementById('btnPlace').onclick = () => actBlock(true);
+
+document.getElementById('btnBreak').addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (!tryHitMob()) breakHeld = true;
+});
+document.getElementById('btnBreak').addEventListener('touchend', () => { breakHeld = false; mineProg = 0; mineWrap.style.display = 'none'; });
+document.getElementById('btnPlace').addEventListener('touchstart', e => { e.preventDefault(); placeHeld = true; placeBlock(); placeCd = 0.25; });
+document.getElementById('btnPlace').addEventListener('touchend', () => { placeHeld = false; });
 
 function isSolidAt(bx, by, bz) {
   const id = getBlock(bx, by, bz);
@@ -528,9 +653,9 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-let lastTime = performance.now(), dayTime = 0.25, stepTimer = 0;
+let lastTime = performance.now(), dayTime = 0.22, stepTimer = 0, mobTimer = 0;
 const cDay = new THREE.Color(0x87CEEB), cSunset = new THREE.Color(0xe68a5c), cNight = new THREE.Color(0x0f172a);
-const hudEl = document.getElementById('hud'), waterEl = document.getElementById('waterOverlay');
+const hudEl = document.getElementById('hud'), waterEl = document.getElementById('waterOverlay'), hurtEl = document.getElementById('hurtOverlay');
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -539,7 +664,7 @@ function animate(now) {
 
   updateChunks(player.x, player.z);
 
-  dayTime = (dayTime + dt * 0.008) % 1;
+  dayTime = (dayTime + dt * 0.006) % 1;
   const sunAngle = dayTime * Math.PI * 2;
   const dayFactor = Math.max(0, Math.sin(sunAngle));
   if (dayFactor > 0.25) skyColor.copy(cSunset).lerp(cDay, (dayFactor - 0.25) / 0.75);
@@ -548,6 +673,11 @@ function animate(now) {
   scene.fog.color.copy(skyColor);
   ambLight.intensity = 0.28 + dayFactor * 0.48;
   sunLight.intensity = 0.15 + dayFactor * 0.7;
+
+  sunMesh.position.set(player.x + Math.cos(sunAngle) * 45, Math.sin(sunAngle) * 45 + 8, player.z - 15);
+  moonMesh.position.set(player.x - Math.cos(sunAngle) * 45, -Math.sin(sunAngle) * 45 + 8, player.z - 15);
+  cloudGroup.position.x = player.x + ((now * 0.002) % 40) - 20;
+  cloudGroup.position.z = player.z;
 
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const speed = player.flying ? 8.0 : 5.2;
@@ -573,14 +703,48 @@ function animate(now) {
   if (!collides(player.x, ny, player.z)) {
     player.y = ny; player.onGround = false;
   } else {
+    if (player.vy < -13 && gameMode === 'survival' && !inWater) {
+      player.hp = Math.max(0, player.hp - Math.floor((-player.vy - 12) * 0.7));
+      player.hurtCd = 0.4;
+    }
     if (player.vy < 0) player.onGround = true;
     player.vy = 0;
   }
   if (player.y < -12) { player.y = 22; player.vy = 0; }
 
+  if (player.hurtCd > 0) { player.hurtCd -= dt; hurtEl.style.display = 'block'; }
+  else hurtEl.style.display = 'none';
+  if (gameMode === 'survival' && player.hp <= 0) { player.hp = 10; player.y = 22; player.vy = 0; }
+
   if ((Math.abs(joyX) > 0.2 || Math.abs(joyY) > 0.2) && player.onGround && !player.flying) {
     stepTimer += dt;
     if (stepTimer > 0.36) { stepTimer = 0; playSfx(110, 0.04, 'triangle'); }
+  }
+
+  mobTimer += dt;
+  if (mobTimer > 6 && mobs.length < 4 && (dayFactor < 0.45 || gameMode === 'survival')) {
+    mobTimer = 0;
+    const ang = Math.random() * Math.PI * 2;
+    spawnSlime(player.x + Math.cos(ang) * 12, 20, player.z + Math.sin(ang) * 12);
+  }
+  for (let i = mobs.length - 1; i >= 0; i--) {
+    const m = mobs[i];
+    const dx = player.x - m.x, dz = player.z - m.z, d = Math.hypot(dx, dz);
+    if (d > 32) { scene.remove(m.mesh); mobs.splice(i, 1); continue; }
+    m.hopCd -= dt;
+    if (m.hopCd <= 0 && isSolidAt(Math.floor(m.x), Math.floor(m.y - 0.5), Math.floor(m.z))) {
+      m.vy = 5.5; m.hopCd = 1.1;
+    }
+    m.vy -= 20 * dt;
+    const mx = (dx / (d || 1)) * 1.8 * dt, mz = (dz / (d || 1)) * 1.8 * dt;
+    if (!isSolidAt(Math.floor(m.x + mx), Math.floor(m.y), Math.floor(m.z))) m.x += mx;
+    if (!isSolidAt(Math.floor(m.x), Math.floor(m.y), Math.floor(m.z + mz))) m.z += mz;
+    if (!isSolidAt(Math.floor(m.x), Math.floor(m.y + m.vy * dt - 0.4), Math.floor(m.z))) m.y += m.vy * dt;
+    else m.vy = 0;
+    m.mesh.position.set(m.x, m.y, m.z);
+    if (d < 1.1 && Math.abs(player.y + 0.5 - m.y) < 1.2 && gameMode === 'survival' && player.hurtCd <= 0) {
+      player.hp--; player.hurtCd = 0.8; playSfx(120, 0.12, 'sawtooth');
+    }
   }
 
   camera.position.set(player.x, player.y + 1.45, player.z);
@@ -590,15 +754,40 @@ function animate(now) {
 
   const t = getTarget();
   if (t) {
-    hlBox.position.set(
-      Math.floor(t.point.x - t.face.normal.x * 0.01) + 0.5,
-      Math.floor(t.point.y - t.face.normal.y * 0.01) + 0.5,
-      Math.floor(t.point.z - t.face.normal.z * 0.01) + 0.5
-    );
+    const bx = Math.floor(t.point.x - t.face.normal.x * 0.01);
+    const by = Math.floor(t.point.y - t.face.normal.y * 0.01);
+    const bz = Math.floor(t.point.z - t.face.normal.z * 0.01);
+    hlBox.position.set(bx + 0.5, by + 0.5, bz + 0.5);
     hlBox.visible = true;
-  } else hlBox.visible = false;
 
-  hudEl.textContent = `VoxelCraft | ${Math.floor(player.x)}, ${Math.floor(player.y)}, ${Math.floor(player.z)}`;
+    if (breakHeld) {
+      const k = bx + ',' + by + ',' + bz;
+      if (k !== mineKey) { mineKey = k; mineProg = 0; }
+      const bid = getBlock(bx, by, bz);
+      if (bid) {
+        const dur = gameMode === 'creative' ? 0.12 : BLOCKS[bid - 1].hard;
+        mineProg += dt / dur;
+        mineWrap.style.display = 'block';
+        mineBar.style.width = Math.min(100, mineProg * 100) + '%';
+        if (mineProg >= 1) {
+          setBlock(bx, by, bz, 0);
+          if (gameMode === 'survival') { invCounts[bid]++; renderHotbar(); }
+          playSfx(180, 0.07, 'sawtooth');
+          mineProg = 0; mineWrap.style.display = 'none';
+        }
+      }
+    }
+  } else {
+    hlBox.visible = false; mineProg = 0; mineWrap.style.display = 'none';
+  }
+
+  if (placeHeld) {
+    placeCd -= dt;
+    if (placeCd <= 0) { placeBlock(); placeCd = 0.22; }
+  }
+
+  const hpStr = gameMode === 'survival' ? ` | ♥ ${player.hp}/10` : ' | 创造';
+  hudEl.textContent = `体素世界${hpStr} | ${Math.floor(player.x)}, ${Math.floor(player.y)}, ${Math.floor(player.z)}`;
   renderer.render(scene, camera);
 }
 
