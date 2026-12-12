@@ -428,13 +428,73 @@ async function updateChunks(px, pz) {
   }
 }
 
-const mobs = [];
-const slimeGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
-function spawnSlime(x, y, z) {
-  const m = new THREE.Mesh(slimeGeo, new THREE.MeshLambertMaterial({ color: 0x4ade80 }));
-  m.position.set(x, y, z);
-  scene.add(m);
-  mobs.push({ mesh: m, x, y, z, vy: 0, hp: 3, hopCd: 0 });
+function makeFaceTex(bg, drawFn) {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 8;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 8, 8);
+  drawFn(ctx);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  return t;
+}
+
+const MOB_TEX = {
+  zombie: makeFaceTex('#4c7c34', x => { x.fillStyle='#111'; x.fillRect(1,3,2,1); x.fillRect(5,3,2,1); x.fillStyle='#2d4c1e'; x.fillRect(3,5,2,1); }),
+  creeper: makeFaceTex('#3ca43c', x => { x.fillStyle='#111'; x.fillRect(1,2,2,2); x.fillRect(5,2,2,2); x.fillRect(3,4,2,2); x.fillRect(2,5,1,2); x.fillRect(5,5,1,2); }),
+  skeleton: makeFaceTex('#d8dee9', x => { x.fillStyle='#1e293b'; x.fillRect(1,3,2,2); x.fillRect(5,3,2,2); x.fillRect(3,5,2,1); x.fillRect(2,6,4,1); }),
+  pig: makeFaceTex('#f4a4b4', x => { x.fillStyle='#111'; x.fillRect(1,3,1,1); x.fillRect(6,3,1,1); x.fillStyle='#ec6b86'; x.fillRect(2,4,4,3); x.fillStyle='#831843'; x.fillRect(2,5,1,1); x.fillRect(5,5,1,1); })
+};
+
+const mobs = [], arrows = [];
+const arrowGeo = new THREE.BoxGeometry(0.1, 0.1, 0.45), arrowMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+
+function createMobModel(type) {
+  const g = new THREE.Group();
+  const legs = [], arms = [];
+  if (type === 'pig') {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xf4a4b4 });
+    const headMat = [bodyMat, bodyMat, bodyMat, bodyMat, new THREE.MeshLambertMaterial({ map: MOB_TEX.pig }), bodyMat];
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 0.9), bodyMat); body.position.y = 0.55; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), headMat); head.position.set(0, 0.72, 0.55); g.add(head);
+    [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.3], [0.2, -0.3]].forEach(([lx, lz]) => {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.35, 0.2), bodyMat); l.position.set(lx, 0.18, lz); g.add(l); legs.push(l);
+    });
+    return { g, legs, arms, bodyMat, hp: 3, h: 1.0 };
+  }
+  if (type === 'creeper') {
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x3ca43c });
+    const headMat = [bodyMat, bodyMat, bodyMat, bodyMat, new THREE.MeshLambertMaterial({ map: MOB_TEX.creeper }), bodyMat];
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.3), bodyMat); body.position.y = 0.72; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), headMat); head.position.y = 1.35; g.add(head);
+    [[-0.16, 0.18], [0.16, 0.18], [-0.16, -0.18], [0.16, -0.18]].forEach(([lx, lz]) => {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.38, 0.2), bodyMat); l.position.set(lx, 0.19, lz); g.add(l); legs.push(l);
+    });
+    return { g, legs, arms, bodyMat, hp: 3, h: 1.6 };
+  }
+  const isSkel = type === 'skeleton';
+  const skinMat = new THREE.MeshLambertMaterial({ color: isSkel ? 0xd8dee9 : 0x4c7c34 });
+  const shirtMat = new THREE.MeshLambertMaterial({ color: isSkel ? 0xcbd5e1 : 0x0284c7 });
+  const pantMat = new THREE.MeshLambertMaterial({ color: isSkel ? 0xcbd5e1 : 0x3730a3 });
+  const headMat = [skinMat, skinMat, skinMat, skinMat, new THREE.MeshLambertMaterial({ map: MOB_TEX[type] }), skinMat];
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), headMat); head.position.y = 1.62; g.add(head);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.68, 0.24), shirtMat); torso.position.y = 1.04; g.add(torso);
+  const lw = isSkel ? 0.12 : 0.2;
+  [-0.13, 0.13].forEach(lx => {
+    const l = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.7, lw), pantMat); l.position.set(lx, 0.35, 0); g.add(l); legs.push(l);
+  });
+  [-0.34, 0.34].forEach(ax => {
+    const a = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.65, lw), skinMat);
+    a.position.set(ax, 1.25, 0.25); a.rotation.x = -Math.PI / 2.2; g.add(a); arms.push(a);
+  });
+  return { g, legs, arms, bodyMat: shirtMat, hp: isSkel ? 3 : 4, h: 1.85 };
+}
+
+function spawnMob(type, x, y, z) {
+  const m = createMobModel(type);
+  m.g.position.set(x, y, z);
+  m.g.traverse(o => { if (o.isMesh) o.userData.mobIdx = true; });
+  scene.add(m.g);
+  mobs.push({ type, g: m.g, legs: m.legs, arms: m.arms, bodyMat: m.bodyMat, x, y, z, vy: 0, hp: m.hp, h: m.h, fuse: 0, shootCd: 1.5, wanderAng: Math.random() * 6.28 });
 }
 
 let hotbarIds = [1, 2, 3, 6, 8, 12], activeSlot = 0;
@@ -448,9 +508,7 @@ function renderHotbar() {
     s.style.background = b.color;
     s.textContent = b.name;
     if (gameMode === 'survival') {
-      const sp = document.createElement('span');
-      sp.className = 'cnt';
-      sp.textContent = invCounts[bid];
+      const sp = document.createElement('span'); sp.className = 'cnt'; sp.textContent = invCounts[bid];
       s.appendChild(sp);
     }
     s.addEventListener('touchstart', e => { e.preventDefault(); activeSlot = i; renderHotbar(); });
@@ -518,6 +576,7 @@ document.getElementById('btnNewWorld').onclick = () => {
   worldSeed = Math.floor(Math.random() * 90000) + 1000;
   localStorage.setItem('vc_seed', worldSeed);
   for (const c of chunks.values()) { if (c.mesh) scene.remove(c.mesh); if (c.tmesh) scene.remove(c.tmesh); }
+  mobs.forEach(m => scene.remove(m.g)); mobs.length = 0;
   chunks.clear(); deltas.clear(); lastPcx = null;
   player.x = 0.5; player.y = 18; player.z = 0.5; player.vy = 0; player.hp = 10;
   closeModals();
@@ -592,21 +651,37 @@ const mineWrap = document.getElementById('mineBarWrap'), mineBar = document.getE
 
 function tryHitMob() {
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const hits = raycaster.intersectObjects(mobs.map(m => m.mesh), false);
+  const hits = raycaster.intersectObjects(mobs.map(m => m.g), true);
   if (hits.length && hits[0].distance < 4.5) {
-    const mob = mobs.find(m => m.mesh === hits[0].object);
+    let obj = hits[0].object;
+    while (obj.parent && !mobs.some(m => m.g === obj)) obj = obj.parent;
+    const mob = mobs.find(m => m.g === obj);
     if (mob) {
-      mob.hp--; mob.vy = 5;
-      mob.x += Math.sin(player.yaw) * -0.8; mob.z += Math.cos(player.yaw) * -0.8;
+      mob.hp--; mob.vy = 5.5;
+      mob.x -= Math.sin(player.yaw) * 0.9; mob.z -= Math.cos(player.yaw) * 0.9;
       playSfx(260, 0.08, 'square');
       if (mob.hp <= 0) {
-        scene.remove(mob.mesh); mobs.splice(mobs.indexOf(mob), 1);
-        invCounts[16] += 1; renderHotbar();
+        scene.remove(mob.g); mobs.splice(mobs.indexOf(mob), 1);
+        if (mob.type === 'pig') player.hp = Math.min(10, player.hp + 2);
+        else invCounts[mob.type === 'creeper' ? 14 : 15] += 1;
+        renderHotbar();
       }
       return true;
     }
   }
   return false;
+}
+
+function explodeAt(ex, ey, ez) {
+  playSfx(65, 0.35, 'sawtooth');
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) {
+    if (dx * dx + dy * dy + dz * dz <= 5 && Math.floor(ey + dy) > 0) setBlock(Math.floor(ex + dx), Math.floor(ey + dy), Math.floor(ez + dz), 0);
+  }
+  const dist = Math.hypot(player.x - ex, player.z - ez);
+  if (dist < 4 && gameMode === 'survival') {
+    player.hp = Math.max(0, player.hp - Math.ceil((4 - dist) * 1.3));
+    player.vy = 6; player.hurtCd = 0.6;
+  }
 }
 
 function placeBlock() {
@@ -623,10 +698,7 @@ function placeBlock() {
   playSfx(320, 0.06, 'triangle');
 }
 
-document.getElementById('btnBreak').addEventListener('touchstart', e => {
-  e.preventDefault();
-  if (!tryHitMob()) breakHeld = true;
-});
+document.getElementById('btnBreak').addEventListener('touchstart', e => { e.preventDefault(); if (!tryHitMob()) breakHeld = true; });
 document.getElementById('btnBreak').addEventListener('touchend', () => { breakHeld = false; mineProg = 0; mineWrap.style.display = 'none'; });
 document.getElementById('btnPlace').addEventListener('touchstart', e => { e.preventDefault(); placeHeld = true; placeBlock(); placeCd = 0.25; });
 document.getElementById('btnPlace').addEventListener('touchend', () => { placeHeld = false; });
@@ -691,13 +763,9 @@ function animate(now) {
   const eyesWater = getBlock(Math.floor(player.x), Math.floor(player.y + 1.45), Math.floor(player.z)) === 11;
   waterEl.style.display = eyesWater ? 'block' : 'none';
 
-  if (player.flying) {
-    player.vy = jumpHeld ? 6 : (downHeld ? -6 : 0);
-  } else if (inWater) {
-    player.vy = jumpHeld ? 4.2 : Math.max(-2.5, player.vy - 6 * dt);
-  } else {
-    player.vy -= 22 * dt;
-  }
+  if (player.flying) player.vy = jumpHeld ? 6 : (downHeld ? -6 : 0);
+  else if (inWater) player.vy = jumpHeld ? 4.2 : Math.max(-2.5, player.vy - 6 * dt);
+  else player.vy -= 22 * dt;
 
   const ny = player.y + player.vy * dt;
   if (!collides(player.x, ny, player.z)) {
@@ -722,28 +790,75 @@ function animate(now) {
   }
 
   mobTimer += dt;
-  if (mobTimer > 6 && mobs.length < 4 && (dayFactor < 0.45 || gameMode === 'survival')) {
+  if (mobTimer > 4.5 && mobs.length < 6) {
     mobTimer = 0;
-    const ang = Math.random() * Math.PI * 2;
-    spawnSlime(player.x + Math.cos(ang) * 12, 20, player.z + Math.sin(ang) * 12);
+    const ang = Math.random() * 6.28;
+    const sx = player.x + Math.cos(ang) * 14, sz = player.z + Math.sin(ang) * 14;
+    const pool = dayFactor > 0.4 ? ['pig', 'creeper', 'zombie'] : ['zombie', 'creeper', 'skeleton'];
+    spawnMob(pool[Math.floor(Math.random() * pool.length)], sx, 20, sz);
   }
+
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i];
     const dx = player.x - m.x, dz = player.z - m.z, d = Math.hypot(dx, dz);
-    if (d > 32) { scene.remove(m.mesh); mobs.splice(i, 1); continue; }
-    m.hopCd -= dt;
-    if (m.hopCd <= 0 && isSolidAt(Math.floor(m.x), Math.floor(m.y - 0.5), Math.floor(m.z))) {
-      m.vy = 5.5; m.hopCd = 1.1;
-    }
+    if (d > 34) { scene.remove(m.g); mobs.splice(i, 1); continue; }
+
+    let moveAng = m.type === 'pig' ? m.wanderAng : Math.atan2(dx, dz);
+    if (m.type === 'pig' && Math.random() < 0.02) m.wanderAng += (Math.random() - 0.5) * 2;
+    const mSpd = m.type === 'pig' ? 1.1 : (m.type === 'skeleton' && d < 8 ? 0 : 1.7);
+
     m.vy -= 20 * dt;
-    const mx = (dx / (d || 1)) * 1.8 * dt, mz = (dz / (d || 1)) * 1.8 * dt;
-    if (!isSolidAt(Math.floor(m.x + mx), Math.floor(m.y), Math.floor(m.z))) m.x += mx;
-    if (!isSolidAt(Math.floor(m.x), Math.floor(m.y), Math.floor(m.z + mz))) m.z += mz;
-    if (!isSolidAt(Math.floor(m.x), Math.floor(m.y + m.vy * dt - 0.4), Math.floor(m.z))) m.y += m.vy * dt;
+    const mx = Math.sin(moveAng) * mSpd * dt, mz = Math.cos(moveAng) * mSpd * dt;
+    const blockedX = isSolidAt(Math.floor(m.x + mx * 2), Math.floor(m.y + 0.2), Math.floor(m.z));
+    const blockedZ = isSolidAt(Math.floor(m.x), Math.floor(m.y + 0.2), Math.floor(m.z + mz * 2));
+    if (!blockedX) m.x += mx;
+    if (!blockedZ) m.z += mz;
+    if ((blockedX || blockedZ) && isSolidAt(Math.floor(m.x), Math.floor(m.y - 0.1), Math.floor(m.z))) m.vy = 6.2;
+
+    if (!isSolidAt(Math.floor(m.x), Math.floor(m.y + m.vy * dt), Math.floor(m.z))) m.y += m.vy * dt;
     else m.vy = 0;
-    m.mesh.position.set(m.x, m.y, m.z);
-    if (d < 1.1 && Math.abs(player.y + 0.5 - m.y) < 1.2 && gameMode === 'survival' && player.hurtCd <= 0) {
+
+    m.g.position.set(m.x, m.y, m.z);
+    m.g.rotation.y = moveAng;
+    const swing = mSpd > 0 ? Math.sin(now * 0.009) * 0.55 : 0;
+    m.legs.forEach((l, li) => { l.rotation.x = li % 2 === 0 ? swing : -swing; });
+
+    if (m.type === 'creeper') {
+      if (d < 2.6) {
+        m.fuse += dt;
+        const flash = Math.floor(m.fuse * 10) % 2 === 0 ? 0xffffff : 0x000000;
+        m.bodyMat.emissive.setHex(flash);
+        m.g.scale.setScalar(1 + m.fuse * 0.18);
+        if (m.fuse >= 1.4) {
+          explodeAt(m.x, m.y + 0.5, m.z);
+          scene.remove(m.g); mobs.splice(i, 1); continue;
+        }
+      } else { m.fuse = Math.max(0, m.fuse - dt); m.bodyMat.emissive.setHex(0); m.g.scale.setScalar(1); }
+    } else if (m.type === 'skeleton' && d < 14) {
+      m.shootCd -= dt;
+      if (m.shootCd <= 0) {
+        m.shootCd = 2.6;
+        const am = new THREE.Mesh(arrowGeo, arrowMat);
+        am.position.set(m.x, m.y + 1.4, m.z);
+        am.lookAt(player.x, player.y + 1.2, player.z);
+        scene.add(am);
+        arrows.push({ mesh: am, vx: (dx / (d || 1)) * 11, vy: 1.5, vz: (dz / (d || 1)) * 11, life: 3 });
+      }
+    } else if (m.type === 'zombie' && d < 1.2 && Math.abs(player.y - m.y) < 1.4 && gameMode === 'survival' && player.hurtCd <= 0) {
       player.hp--; player.hurtCd = 0.8; playSfx(120, 0.12, 'sawtooth');
+    }
+  }
+
+  for (let i = arrows.length - 1; i >= 0; i--) {
+    const a = arrows[i];
+    a.life -= dt; a.vy -= 5 * dt;
+    a.mesh.position.x += a.vx * dt; a.mesh.position.y += a.vy * dt; a.mesh.position.z += a.vz * dt;
+    const hitP = Math.hypot(a.mesh.position.x - player.x, a.mesh.position.z - player.z) < 0.6 && Math.abs(a.mesh.position.y - (player.y + 1)) < 0.9;
+    if (hitP && gameMode === 'survival' && player.hurtCd <= 0) {
+      player.hp--; player.hurtCd = 0.6; playSfx(140, 0.1, 'sawtooth'); a.life = 0;
+    }
+    if (a.life <= 0 || isSolidAt(Math.floor(a.mesh.position.x), Math.floor(a.mesh.position.y), Math.floor(a.mesh.position.z))) {
+      scene.remove(a.mesh); arrows.splice(i, 1);
     }
   }
 
