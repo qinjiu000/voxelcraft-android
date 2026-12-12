@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VoxelCraft</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #87CEEB; touch-action: none; user-select: none; -webkit-user-select: none; font-family: sans-serif; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.85); }
+  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #crosshair::after { top: 8px; left: 0; width: 18px; height: 2px; }
+  #joyZone { position: fixed; left: 0; top: 0; width: 45%; height: 100%; z-index: 5; }
+  #lookZone { position: fixed; right: 0; top: 0; width: 55%; height: 100%; z-index: 5; }
+  #joyBase { position: fixed; left: 28px; bottom: 28px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,0.18); border: 2px solid rgba(255,255,255,0.4); pointer-events: none; z-index: 8; }
+  #joyKnob { position: absolute; left: 33px; top: 33px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.7); }
+  .btn { position: fixed; z-index: 12; border: 2px solid rgba(255,255,255,0.7); border-radius: 14px; color: #fff; font-weight: bold; font-size: 13px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  #btnJump { right: 24px; bottom: 28px; width: 68px; height: 68px; background: rgba(60,140,240,0.6); }
+  #btnBreak { right: 104px; bottom: 28px; width: 64px; height: 56px; background: rgba(220,70,70,0.65); }
+  #btnPlace { right: 104px; bottom: 94px; width: 64px; height: 56px; background: rgba(60,180,90,0.65); }
+  #hotbar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 12; background: rgba(0,0,0,0.45); padding: 6px; border-radius: 10px; }
+  .slot { width: 42px; height: 42px; border: 2px solid rgba(255,255,255,0.35); border-radius: 6px; color: #fff; font-size: 10px; font-weight: bold; display: flex; align-items: center; justify-content: center; text-shadow: 1px 1px 2px #000; }
+  .slot.active { border-color: #ffd700; transform: scale(1.08); box-shadow: 0 0 8px rgba(255,215,0,0.8); }
+  #hud { position: fixed; top: 10px; left: 12px; color: #fff; background: rgba(0,0,0,0.4); padding: 4px 10px; border-radius: 6px; font-size: 12px; z-index: 12; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="hud">VoxelCraft 3D</div>
+<div id="crosshair"></div>
+<div id="joyZone"></div>
+<div id="lookZone"></div>
+<div id="joyBase"><div id="joyKnob"></div></div>
+<div id="btnJump" class="btn">JUMP</div>
+<div id="btnBreak" class="btn">BREAK</div>
+<div id="btnPlace" class="btn">PLACE</div>
+<div id="hotbar"></div>
+
+<script src="three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+scene.fog = new THREE.Fog(0x87CEEB, 22, 65);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(25, 45, 20);
+scene.add(sun);
+
+function makeTex(base, speck, topGrassSide) {
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 16;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 16, 16);
+  for (let i = 0; i < 42; i++) {
+    ctx.fillStyle = speck;
+    ctx.fillRect((i * 7) % 16, (i * 11) % 16, 2, 2);
+  }
+  if (topGrassSide) {
+    ctx.fillStyle = '#5aa33a';
+    ctx.fillRect(0, 0, 16, 4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  return t;
+}
+
+const BLOCKS = [
+  { name: 'Grass', color: '#5aa33a', mat: [
+    new THREE.MeshLambertMaterial({ map: makeTex('#7b5535', '#68462a', true) }),
+    new THREE.MeshLambertMaterial({ map: makeTex('#7b5535', '#68462a', true) }),
+    new THREE.MeshLambertMaterial({ map: makeTex('#5aa33a', '#48882c', false) }),
+    new THREE.MeshLambertMaterial({ map: makeTex('#7b5535', '#68462a', false) }),
+    new THREE.MeshLambertMaterial({ map: makeTex('#7b5535', '#68462a', true) }),
+    new THREE.MeshLambertMaterial({ map: makeTex('#7b5535', '#68462a', true) })
+  ]},
+  { name: 'Dirt', color: '#7b5535', mat: new THREE.MeshLambertMaterial({ map: makeTex('#7b5535', '#614127') }) },
+  { name: 'Stone', color: '#808080', mat: new THREE.MeshLambertMaterial({ map: makeTex('#808080', '#696969') }) },
+  { name: 'Wood', color: '#6b4c2f', mat: new THREE.MeshLambertMaterial({ map: makeTex('#6b4c2f', '#523820') }) },
+  { name: 'Leaves', color: '#3a7d2c', mat: new THREE.MeshLambertMaterial({ map: makeTex('#3a7d2c', '#2a5e1f') }) },
+  { name: 'Brick', color: '#a1483b', mat: new THREE.MeshLambertMaterial({ map: makeTex('#a1483b', '#c29b8e') }) }
+];
+
+let selectedType = 0;
+const hotbar = document.getElementById('hotbar');
+BLOCKS.forEach((b, i) => {
+  const s = document.createElement('div');
+  s.className = 'slot' + (i === 0 ? ' active' : '');
+  s.style.background = b.color;
+  s.textContent = b.name;
+  s.addEventListener('touchstart', e => { e.preventDefault(); selectSlot(i); });
+  s.addEventListener('click', () => selectSlot(i));
+  hotbar.appendChild(s);
+});
+function selectSlot(i) {
+  selectedType = i;
+  Array.from(hotbar.children).forEach((el, idx) => el.classList.toggle('active', idx === i));
+}
+
+const geo = new THREE.BoxGeometry(1, 1, 1);
+const world = new Map();
+const meshes = [];
+const key = (x, y, z) => `${x},${y},${z}`;
+const isSolid = (x, y, z) => world.has(key(x, y, z));
+
+function isExposed(x, y, z) {
+  return !isSolid(x+1,y,z) || !isSolid(x-1,y,z) || !isSolid(x,y+1,z) || !isSolid(x,y-1,z) || !isSolid(x,y,z+1) || !isSolid(x,y,z-1);
+}
+
+function refreshBlock(x, y, z) {
+  const k = key(x, y, z);
+  const entry = world.get(k);
+  if (!entry) return;
+  const exposed = isExposed(x, y, z);
+  if (exposed && !entry.mesh) {
+    const m = new THREE.Mesh(geo, BLOCKS[entry.type].mat);
+    m.position.set(x + 0.5, y + 0.5, z + 0.5);
+    m.userData = { x, y, z };
+    scene.add(m);
+    meshes.push(m);
+    entry.mesh = m;
+  } else if (!exposed && entry.mesh) {
+    scene.remove(entry.mesh);
+    const idx = meshes.indexOf(entry.mesh);
+    if (idx !== -1) meshes.splice(idx, 1);
+    entry.mesh = null;
+  }
+}
+
+function setBlock(x, y, z, type, deferMesh) {
+  const k = key(x, y, z);
+  if (world.has(k)) removeBlock(x, y, z, true);
+  world.set(k, { type, mesh: null });
+  if (!deferMesh) {
+    refreshBlock(x, y, z);
+    [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(([dx,dy,dz]) => refreshBlock(x+dx, y+dy, z+dz));
+  }
+}
+
+function removeBlock(x, y, z, deferMesh) {
+  const k = key(x, y, z);
+  const entry = world.get(k);
+  if (!entry) return;
+  if (entry.mesh) {
+    scene.remove(entry.mesh);
+    const idx = meshes.indexOf(entry.mesh);
+    if (idx !== -1) meshes.splice(idx, 1);
+  }
+  world.delete(k);
+  if (!deferMesh) {
+    [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(([dx,dy,dz]) => refreshBlock(x+dx, y+dy, z+dz));
+  }
+}
+
+for (let x = -12; x < 12; x++) {
+  for (let z = -12; z < 12; z++) {
+    const h = Math.floor(4 + Math.sin(x * 0.25) * 2 + Math.cos(z * 0.25) * 2);
+    for (let y = 0; y <= h; y++) {
+      const t = y === h ? 0 : (y >= h - 2 ? 1 : 2);
+      setBlock(x, y, z, t, true);
+    }
+    if ((x === -5 && z === -5) || (x === 6 && z === -4) || (x === -4 && z === 6)) {
+      for (let ty = 1; ty <= 4; ty++) setBlock(x, h + ty, z, 3, true);
+      for (let lx = -1; lx <= 1; lx++) {
+        for (let lz = -1; lz <= 1; lz++) {
+          for (let ly = 4; ly <= 5; ly++) {
+            if (!(lx === 0 && lz === 0 && ly === 4)) setBlock(x + lx, h + ly, z + lz, 4, true);
+          }
+        }
+      }
+    }
+  }
+}
+for (const k of world.keys()) {
+  const [x, y, z] = k.split(',').map(Number);
+  refreshBlock(x, y, z);
+}
+
+const player = { x: 0.5, y: 10, z: 0.5, vy: 0, yaw: 0, pitch: -0.2, onGround: false };
+let joyX = 0, joyY = 0, joyId = null, joyOrigin = { x: 0, y: 0 };
+let lookId = null, lastLook = { x: 0, y: 0 };
+const joyKnob = document.getElementById('joyKnob');
+
+document.getElementById('joyZone').addEventListener('touchstart', e => {
+  if (joyId !== null) return;
+  const t = e.changedTouches[0];
+  joyId = t.identifier;
+  joyOrigin = { x: t.clientX, y: t.clientY };
+});
+document.getElementById('joyZone').addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      const dx = t.clientX - joyOrigin.x;
+      const dy = t.clientY - joyOrigin.y;
+      const dist = Math.min(40, Math.hypot(dx, dy));
+      const ang = Math.atan2(dy, dx);
+      joyX = (Math.cos(ang) * dist) / 40;
+      joyY = (Math.sin(ang) * dist) / 40;
+      joyKnob.style.transform = `translate(${joyX * 30}px, ${joyY * 30}px)`;
+    }
+  }
+});
+function endJoy(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      joyId = null; joyX = 0; joyY = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+  }
+}
+document.getElementById('joyZone').addEventListener('touchend', endJoy);
+document.getElementById('joyZone').addEventListener('touchcancel', endJoy);
+
+document.getElementById('lookZone').addEventListener('touchstart', e => {
+  if (lookId !== null) return;
+  const t = e.changedTouches[0];
+  lookId = t.identifier;
+  lastLook = { x: t.clientX, y: t.clientY };
+});
+document.getElementById('lookZone').addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookId) {
+      const dx = t.clientX - lastLook.x;
+      const dy = t.clientY - lastLook.y;
+      lastLook = { x: t.clientX, y: t.clientY };
+      player.yaw -= dx * 0.005;
+      player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - dy * 0.005));
+    }
+  }
+});
+function endLook(e) {
+  for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
+}
+document.getElementById('lookZone').addEventListener('touchend', endLook);
+document.getElementById('lookZone').addEventListener('touchcancel', endLook);
+
+function jump() { if (player.onGround) { player.vy = 8.4; player.onGround = false; } }
+document.getElementById('btnJump').addEventListener('touchstart', e => { e.preventDefault(); jump(); });
+document.getElementById('btnJump').addEventListener('click', jump);
+
+const raycaster = new THREE.Raycaster();
+raycaster.far = 6;
+
+function actBlock(place) {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObjects(meshes, false);
+  if (!hits.length) return;
+  const h = hits[0];
+  const { x, y, z } = h.object.userData;
+  if (!place) {
+    removeBlock(x, y, z, false);
+  } else {
+    const nx = x + Math.round(h.face.normal.x);
+    const ny = y + Math.round(h.face.normal.y);
+    const nz = z + Math.round(h.face.normal.z);
+    if (Math.abs(nx + 0.5 - player.x) < 0.7 && Math.abs(nz + 0.5 - player.z) < 0.7 && ny >= Math.floor(player.y) && ny <= Math.floor(player.y + 1.6)) return;
+    setBlock(nx, ny, nz, selectedType, false);
+  }
+}
+document.getElementById('btnBreak').addEventListener('touchstart', e => { e.preventDefault(); actBlock(false); });
+document.getElementById('btnPlace').addEventListener('touchstart', e => { e.preventDefault(); actBlock(true); });
+document.getElementById('btnBreak').addEventListener('click', () => actBlock(false));
+document.getElementById('btnPlace').addEventListener('click', () => actBlock(true));
+
+function collides(px, py, pz) {
+  const r = 0.28;
+  for (let bx = Math.floor(px - r); bx <= Math.floor(px + r); bx++) {
+    for (let bz = Math.floor(pz - r); bz <= Math.floor(pz + r); bz++) {
+      for (let by = Math.floor(py); by <= Math.floor(py + 1.6); by++) {
+        if (isSolid(bx, by, bz)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') jump(); });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  let mx = joyX, mz = joyY;
+  if (keys['KeyW']) mz -= 1;
+  if (keys['KeyS']) mz += 1;
+  if (keys['KeyA']) mx -= 1;
+  if (keys['KeyD']) mx += 1;
+
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  const vx = (mx * cos + mz * sin) * 5.2;
+  const vz = (-mx * sin + mz * cos) * 5.2;
+
+  if (!collides(player.x + vx * dt, player.y, player.z)) player.x += vx * dt;
+  if (!collides(player.x, player.y, player.z + vz * dt)) player.z += vz * dt;
+
+  player.vy -= 22 * dt;
+  const ny = player.y + player.vy * dt;
+  if (!collides(player.x, ny, player.z)) {
+    player.y = ny;
+    player.onGround = false;
+  } else {
+    if (player.vy < 0) player.onGround = true;
+    player.vy = 0;
+  }
+  if (player.y < -15) { player.x = 0.5; player.y = 12; player.z = 0.5; player.vy = 0; }
+
+  camera.position.set(player.x, player.y + 1.45, player.z);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = player.yaw;
+  camera.rotation.x = player.pitch;
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
